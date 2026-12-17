@@ -460,7 +460,7 @@ final class DisplayManager {
     private func createDisplay(_ cfg: DeviceConfig, serial: UInt32) -> Bool {
         let w = cfg.width, h = cfg.height
         let desc = CGVirtualDisplayDescriptor()
-        desc.name = "UUyc companion"  // 身份和名称都复用，不随连接设备变化
+        desc.name = "KuUu companion"  // 身份和名称都复用，不随连接设备变化
         desc.maxPixelsWide = UInt32(w)
         desc.maxPixelsHigh = UInt32(h)
         desc.sizeInMillimeters = CGSize(width: Double(w) / 220 * 25.4, height: Double(h) / 220 * 25.4)

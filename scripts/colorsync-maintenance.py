@@ -14,7 +14,7 @@ import uuid
 
 CACHE = Path("/Library/Caches/ColorSync/com.apple.colorsync.devices")
 PROFILE_DIRECTORY = Path("/Library/ColorSync/Profiles/Displays")
-NAME_PREFIXES = ("UUyc companion", "UUDisplay")
+NAME_PREFIXES = ("KuUu companion", "UUyc companion", "UUDisplay")
 
 
 def digest(data):

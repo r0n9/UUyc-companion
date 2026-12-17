@@ -25,6 +25,8 @@ private struct OpenSource: Identifiable {
 
 private enum AboutInfo {
     static let repository = "https://github.com/r0n9/UUyc-companion"
+    static let kukuWebsite = "https://remote.kukuvm.com/"
+    static let uuWebsite = "https://uuyc.163.com/"
     static let maintainer: [ExternalLink] = [
         ExternalLink(title: "GitHub 主页", url: "https://github.com/r0n9",
                      icon: .symbol("person.crop.circle")),
@@ -82,17 +84,17 @@ private struct AboutView: View {
         ?? Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "开发版（r0n9）"
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 14) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("UU远程伴侣").font(.title2.bold())
+                    Text("KuUu 远程伴侣").font(.title2.bold())
                     Text("版本 \(version)").foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button("项目仓库") { AboutInfo.open(AboutInfo.repository) }
             }
-            Text("由 r0n9 基于 AoyamaShou 的原项目维护，自动匹配远程设备分辨率，改善 Mac 版 UU远程 的显示体验。")
+            Text("由 r0n9 基于 AoyamaShou 的 UUyc companion 原项目维护，同时支持 UU远程 与 KuKu远程，自动匹配控制端分辨率，改善 Mac 被控显示体验。")
                 .fixedSize(horizontal: false, vertical: true)
 
             section("当前维护者") {
@@ -108,8 +110,50 @@ private struct AboutView: View {
                         .help(link.url)
                     }
                 }
-                Text("此维护版优化反复连接与分辨率调整时的稳定性。")
+                Text("此维护版同时支持 UU远程 与 KuKu远程（后连者优先、同名设备共用配置），并优化反复连接与分辨率调整时的稳定性。")
                     .foregroundStyle(.secondary)
+            }
+
+            section("支持与推荐远控") {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Text("KuKu远程").font(.body.bold())
+                        Button { AboutInfo.open(AboutInfo.kukuWebsite) } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "globe").font(.system(size: 11, weight: .semibold))
+                                Text("remote.kukuvm.com").underline()
+                            }
+                            .foregroundStyle(Color.accentColor)
+                        }
+                        .buttonStyle(.plain)
+                        .help(AboutInfo.kukuWebsite)
+                        Spacer()
+                        Button("访问官网") { AboutInfo.open(AboutInfo.kukuWebsite) }
+                            .controlSize(.small)
+                    }
+                    Text("开源、轻量高效的跨平台远程控制工具，支持局域网直连与自建中继；配合本伴侣可免辅助功能权限实时识别设备并自动匹配高清虚拟屏。")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 8) {
+                        Text("UU远程").font(.body.bold())
+                        Button { AboutInfo.open(AboutInfo.uuWebsite) } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "globe").font(.system(size: 11, weight: .semibold))
+                                Text("uuyc.163.com").underline()
+                            }
+                            .foregroundStyle(Color.accentColor)
+                        }
+                        .buttonStyle(.plain)
+                        .help(AboutInfo.uuWebsite)
+                        Text("· 授予辅助功能权限后即可读取设备列表并自动匹配分辨率")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .controlBackgroundColor)))
             }
 
             section("原作者") {
@@ -129,6 +173,20 @@ private struct AboutView: View {
 
             section("致谢开源项目") {
                 VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        Button { AboutInfo.open(AboutInfo.kukuWebsite) } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "heart.fill").font(.system(size: 10, weight: .semibold)).foregroundStyle(.pink)
+                                Text("KuKu远程").underline()
+                            }
+                            .foregroundStyle(Color.accentColor)
+                        }
+                        .buttonStyle(.plain)
+                        .help(AboutInfo.kukuWebsite)
+                        Text("特别感谢 KuKu远程 开源项目，开放透明的桌面远控与本地审计机制让本伴侣得以无缝支持。")
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     ForEach(AboutInfo.openSource) { p in
                         HStack(spacing: 6) {
                             Button { AboutInfo.open(p.url) } label: {
@@ -143,11 +201,14 @@ private struct AboutView: View {
                             Text("作者 \(p.author) · \(p.license) 协议 · \(p.usage)").foregroundStyle(.secondary)
                         }
                     }
+                    Text("感谢以上开源项目及社区开发者的无私分享与持续贡献。")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                 }
             }
 
             section("声明") {
-                Text("本项目是 UUyc companion 的独立维护分支，与 UU远程 及其开发商没有关联。本应用仅用于改善远程显示体验；如果 UU远程 官方内置了同样的功能，可直接卸载本应用。")
+                Text("本项目是 UUyc companion 的独立维护分支，与 UU远程、KuKu远程 及其开发商没有关联。本应用仅用于改善远程显示体验；如果远程控制软件官方内置了同样的功能，可直接卸载本应用。")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -184,7 +245,7 @@ final class AboutWindowController {
         hosting.sizingOptions = [.preferredContentSize]
         let w = NSWindow(contentViewController: hosting)
         w.styleMask = [.titled, .closable]
-        w.title = "关于 UU远程伴侣"
+        w.title = "关于 KuUu 远程伴侣"
         w.isReleasedWhenClosed = false
         w.setContentSize(hosting.view.fittingSize)
         w.center()

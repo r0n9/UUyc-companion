@@ -304,7 +304,7 @@ struct ControlledPanel: View {
             }
             Divider()
             row("自动准备虚拟屏",
-                "远程开始时自动准备名为\"UUyc Companion\"的虚拟屏，供平板或手机使用，须手工选择此屏幕，则可实现远程时上下无黑边且文字清晰；\n远程结束时会自动关闭。",
+                "远程开始时自动准备名为\"KuUu companion\"的虚拟屏，供平板或手机使用，须手工选择此屏幕，则可实现远程时上下无黑边且文字清晰；\n远程结束时会自动关闭。",
                 isOn: Binding(get: { model.autoVirtual }, set: { model.toggleAutoVirtual($0) }))
             Divider()
             row("远程时关闭除虚拟屏之外的所有屏幕",
@@ -416,9 +416,9 @@ struct FallbackPanel: View {
 
 private struct QuickStartView: View {
     private let steps = [
-        "将所有打算用于远程的平板、手机、电脑，都下载并登录同一个UU远程帐号，本软件会自动读取已登录的设备列表。",
+        "将控制端设备接入 UU远程 或 KuKu远程，并在「控制端设置」中点「导入 UU 设备」或「导入 KuKu 设备」（同名设备共用同一份自定义分辨率）。",
         "咨询AI您设备的物理分辨率，并将分辨率填入列表中。不要除以2，填查到的分辨率就好。",
-        "启用“自动准备虚拟屏”功能，远程时会多一个名为\"UUyc Companion\"的虚拟屏幕，选择它就会实现无黑边的高清的画面。",
+        "启用“自动准备虚拟屏”功能，远程时会多一个名为\"KuUu companion\"的虚拟屏幕（多数情况会自动切换，或手动选择它即可实现无黑边的高清的画面）。",
         "若不想手工切，或多显示器下，遇上窗口跑不见，Dock栏到处跑的情况，请打开“远程时关闭除虚拟屏之外的所有屏幕”功能。",
     ]
 
@@ -471,7 +471,7 @@ struct SettingsView: View {
                          selected: model.expanded == .controller, action: { model.toggle(.controller) }) {
                     ControllerIcon()
                 }
-                DashedConnector(label: "使用 UU远程 远程操控")
+                DashedConnector(label: "使用 UU / KuKu 操控")
                 FlowNode(caption: "本机", buttonTitle: "设置被控端",
                          selected: model.expanded == .controlled, action: { model.toggle(.controlled) }) {
                     Image(systemName: "desktopcomputer")
@@ -519,9 +519,9 @@ struct SettingsView: View {
             // 下：关于 / 完全退出
             HStack(spacing: 10) {
                 Spacer()
-                Button("关于 UU远程伴侣") { model.showAbout() }
+                Button("关于 KuUu 远程伴侣") { model.showAbout() }
                 Button("完全退出", role: .destructive) { model.quitCompletely() }
-                    .help("关闭 UU远程伴侣，守护助手也会一起停下（下次打开时恢复）")
+                    .help("关闭 KuUu 远程伴侣，守护助手也会一起停下（下次打开时恢复）")
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 14)

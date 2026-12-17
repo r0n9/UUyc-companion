@@ -35,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let permissions = PermissionsWindowController()
     let tour = TourController()
     let audioRecoveryGuide = AudioRecoveryGuide()
+    let switchingOverlay = SwitchingOverlayController()
     var statusBar: StatusBarController?
     private var heartbeatTimer: Timer?
     private var hotKeyRef: EventHotKeyRef?
@@ -67,6 +68,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         coordinator.onChange = { [weak self] in
             self?.statusBar?.refresh()
             self?.audioRecoveryGuide.refresh()
+        }
+        coordinator.onSwitchingNotice = { [weak self] notice in
+            self?.switchingOverlay.update(notice)
         }
         AboutPage.setUpDebugLabels()
 
@@ -274,7 +278,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             m().quickStartShown = false
             return shown ? nil : "没有弹出说明气泡"
         }))
-        steps.append(("「关于 UU远程伴侣」按钮", { m().showAbout() }, {
+        steps.append(("「关于 KuUu 远程伴侣」按钮", { m().showAbout() }, {
             NSApp.windows.contains { $0.isVisible && $0 !== self.settings.currentWindow && $0.frame.width > 200 } ? nil : "没有出现关于面板" }))
         steps.append(("设备列表修改后自动保存", {
             guard let i = m().devices.rows.firstIndex(where: { $0.kind != .computer }) else { return }

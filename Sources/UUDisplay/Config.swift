@@ -13,6 +13,26 @@ enum DeviceKind: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+enum DeviceName {
+    private static let osSuffixes = [
+        " (macOS)", " (Windows)", " (iOS)", " (iPadOS)", " (Android)", " (Linux)", " (HarmonyOS)",
+    ]
+
+    /// 去掉 KuKu 审计日志末尾附加的系统后缀（如 `mbp14 (macOS)` → `mbp14`），便于与 UU 同名设备共用配置
+    static func normalize(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = trimmed.lowercased()
+        for suffix in osSuffixes where lower.hasSuffix(suffix.lowercased()) {
+            return String(trimmed.dropLast(suffix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return trimmed
+    }
+
+    static func same(_ a: String, _ b: String) -> Bool {
+        a == b || normalize(a) == normalize(b)
+    }
+}
+
 enum Presets {
     /// 首次配置时的类型预填：UU「电脑」组 → 电脑；名称含 iPad/Pad → 平板；其余 → 手机
     static func guessKind(name: String, isComputerGroup: Bool) -> DeviceKind {
@@ -45,6 +65,47 @@ struct DeviceConfig: Codable, Identifiable, Hashable {
     }
 }
 
+struct ImportedDevice: Equatable {
+    let name: String
+    let isComputerGroup: Bool
+    let platform: String
+}
+
+enum DeviceMerge {
+    /// 将外部读取到的设备合并到现有列表：同名设备保留原有 kind 与自定义分辨率（UU 与 KuKu 共用），新设备追加到末尾
+    static func merge(_ imported: [ImportedDevice], into existing: [DeviceConfig],
+                      preferGroupFromImport: Bool) -> (devices: [DeviceConfig], added: Int, matched: Int) {
+        var result = existing
+        var added = 0
+        var matched = 0
+        for item in imported {
+            let normalized = DeviceName.normalize(item.name)
+            guard !normalized.isEmpty else { continue }
+            if let idx = result.firstIndex(where: { DeviceName.same($0.name, normalized) }) {
+                if preferGroupFromImport {
+                    result[idx].uuComputer = item.isComputerGroup
+                } else if result[idx].uuComputer == nil {
+                    result[idx].uuComputer = item.isComputerGroup
+                }
+                if !item.platform.isEmpty, (preferGroupFromImport || (result[idx].platform ?? "").isEmpty) {
+                    result[idx].platform = item.platform
+                }
+                matched += 1
+            } else {
+                var cfg = DeviceConfig.make(
+                    name: normalized,
+                    kind: Presets.guessKind(name: normalized, isComputerGroup: item.isComputerGroup)
+                )
+                cfg.uuComputer = item.isComputerGroup
+                cfg.platform = item.platform.isEmpty ? nil : item.platform
+                result.append(cfg)
+                added += 1
+            }
+        }
+        return (result, added, matched)
+    }
+}
+
 struct AppConfig: Codable {
     var devices: [DeviceConfig] = []
     var paused = false
@@ -63,7 +124,7 @@ final class ConfigStore {
 
     static let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("UUDisplay", isDirectory: true)
-    private let url = ConfigStore.dir.appendingPathComponent("config.json")
+    private let url: URL
 
     var config: AppConfig {
         didSet { save() }
@@ -71,14 +132,17 @@ final class ConfigStore {
 
     var isConfigured: Bool { !config.devices.isEmpty }
 
-    private init() {
-        try? FileManager.default.createDirectory(at: ConfigStore.dir, withIntermediateDirectories: true)
+    init(url: URL = ConfigStore.dir.appendingPathComponent("config.json")) {
+        self.url = url
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         config = (try? JSONDecoder().decode(AppConfig.self, from: Data(contentsOf: url))) ?? AppConfig()
     }
 
     func device(named name: String?) -> DeviceConfig? {
         guard let name else { return nil }
-        return config.devices.first { $0.name == name }
+        if let exact = config.devices.first(where: { $0.name == name }) { return exact }
+        let normalized = DeviceName.normalize(name)
+        return config.devices.first { DeviceName.normalize($0.name) == normalized }
     }
 
     private func save() {

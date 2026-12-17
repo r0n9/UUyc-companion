@@ -27,6 +27,16 @@ import Foundation
    precondition(idle.update(overlay: false, controllers: [], now: t.addingTimeInterval(Double(i))) == nil)
   }
   precondition(idle.update(overlay: true, controllers: [], now: t.addingTimeInterval(1000)) == .connected)
+  // 两路同时在线：后连者优先；切屏短暂闪烁不抢回；后连方真断开后切回先连方。
+  var tracker = ActiveSourceTracker()
+  precondition(tracker.update(uuPresent: false, kukuPresent: false, now: t) == nil)
+  precondition(tracker.update(uuPresent: false, kukuPresent: true, now: t.addingTimeInterval(1)) == .kuku)
+  precondition(tracker.update(uuPresent: true, kukuPresent: true, now: t.addingTimeInterval(2)) == .uu)
+  precondition(tracker.update(uuPresent: false, kukuPresent: true, now: t.addingTimeInterval(3)) == .uu)
+  precondition(tracker.update(uuPresent: true, kukuPresent: true, now: t.addingTimeInterval(3.5)) == .uu)
+  precondition(tracker.update(uuPresent: false, kukuPresent: true, now: t.addingTimeInterval(4)) == .uu)
+  precondition(tracker.update(uuPresent: false, kukuPresent: true, now: t.addingTimeInterval(5.1)) == .kuku)
+  precondition(tracker.update(uuPresent: false, kukuPresent: false, now: t.addingTimeInterval(7)) == nil)
   print("PASS: Android without overlay, unchanged session, debounce, delayed name, device switch, disconnect")
  }
 }

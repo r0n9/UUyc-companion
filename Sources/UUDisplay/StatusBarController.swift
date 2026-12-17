@@ -37,10 +37,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     func refresh() {
         let icon = StatusBarController.menuBarIcon
-        icon.accessibilityDescription = "UU远程伴侣"
+        icon.accessibilityDescription = "KuUu 远程伴侣"
         item.button?.image = icon
         item.button?.appearsDisabled = store.config.paused  // 暂停自动切换时图标变灰
-        item.button?.toolTip = "UU远程伴侣：\(coordinator.statusText)"
+        item.button?.toolTip = "KuUu 远程伴侣：\(coordinator.statusText)"
         updateConnectionStatus()
         updateAudioStatus()
     }

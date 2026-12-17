@@ -7,6 +7,8 @@ swiftc Sources/UUDisplay/UUConnectionState.swift tests/connection-main.swift -o 
 "$TEST_DIR/connection-tests"
 swiftc Sources/UUDisplay/UUConnectionState.swift Sources/UUDisplay/UUMonitor.swift tests/monitor-main.swift -o "$TEST_DIR/monitor-tests"
 "$TEST_DIR/monitor-tests"
+swiftc Sources/UUDisplay/Config.swift Sources/UUDisplay/KuKuReader.swift Sources/UUDisplay/UUConnectionState.swift Sources/UUDisplay/UUMonitor.swift tests/kuku-main.swift -o "$TEST_DIR/kuku-tests"
+"$TEST_DIR/kuku-tests"
 swiftc Sources/UUDisplay/VirtualDisplayIdentityPool.swift tests/identity-main.swift -o "$TEST_DIR/identity-tests"
 "$TEST_DIR/identity-tests"
 # 用模拟模块替换私有 API，测试实际 DisplayManager 执行器，不改变真实屏幕。

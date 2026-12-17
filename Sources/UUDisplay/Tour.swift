@@ -6,8 +6,8 @@ import TourKit
 
 enum Tour {
     static let pages: [(image: String, title: LocalizedStringKey, description: LocalizedStringKey)] = [
-        ("tour-welcome", "欢迎使用 UU远程伴侣",
-         "使用 UU远程 时，自动为您的平板或手机准备一块对应大小的虚拟屏幕。"),
+        ("tour-welcome", "欢迎使用 KuUu 远程伴侣",
+         "使用 UU远程 或 KuKu远程 时，自动为您的平板或手机准备一块对应大小的虚拟屏幕。"),
         ("tour-match", "一连上，画面就刚好铺满",
          "认出远程的设备，生成合适的虚拟屏，获得没有黑边、文字清晰的远程体验；远程结束后恢复原样。"),
         ("tour-physical", "远程时只保留虚拟屏",
@@ -15,7 +15,7 @@ enum Tour {
         ("tour-safety", "万一崩溃出问题，也有兜底",
          "按 ⌃ control + ⌥ option + ⌘ command + 9，即可恢复所有屏幕；并提供守护助手自动监控。"),
         ("tour-setup", "还差两步就能用了",
-         "请允许 UU远程伴侣 读取您用于远程的设备列表，再为平板和手机填写分辨率。点菜单栏图标可修改设置。"),
+         "若使用 UU远程，请允许 KuUu 远程伴侣 读取设备列表；如使用 KuKu远程，可直接导入设备并填写分辨率。点菜单栏图标可修改设置。"),
     ]
 
     static let artworks: [String: AnyView] = [

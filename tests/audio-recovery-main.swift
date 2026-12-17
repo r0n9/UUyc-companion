@@ -41,8 +41,13 @@ enum UUReader {
     static func readControllers() -> [String]? { names }
     static func showMainWindow() {}
 }
+enum KuKuReader {
+    static func overlayPresent() -> Bool { false }
+    static func readActiveController() -> String? { nil }
+}
 final class UUMonitor {
     var connected = false
+    var activeSourceIsKuKu: Bool? { nil }
     var onConnect: (() -> Void)?
     var onDisconnect: (() -> Void)?
     func start() {}
@@ -394,6 +399,17 @@ private final class Fixture {
         precondition(restores(invalid))
         try Data("broken".utf8).write(to: root.appendingPathComponent("broken.json"))
         precondition(AudioReconnectLease.read(from: root.appendingPathComponent("broken.json")) == nil)
+
+        // 切屏提示：建屏未收敛时保留提示，收敛后自动清除
+        let noticeFixture = try Fixture(directory: root)
+        var notices: [SwitchingNotice?] = []
+        noticeFixture.coordinator.display.isSettled = false
+        noticeFixture.coordinator.onSwitchingNotice = { notices.append($0) }
+        noticeFixture.connect("phone")
+        precondition(notices.count == 1 && notices[0]?.deviceName == "phone" && notices[0]?.disablingPhysical == true)
+        noticeFixture.coordinator.display.isSettled = true
+        noticeFixture.coordinator.display.onChange?()
+        precondition(notices.count == 2 && notices[1] == nil)
         print("PASS: audio reconnect preserves the same display, expires within 15 seconds, cancels on explicit actions, rejects invalid leases and never exempts watchdog heartbeat failures")
     }
 }

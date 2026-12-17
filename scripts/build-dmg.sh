@@ -9,10 +9,10 @@ if [[ "$#" != 0 ]]; then
 fi
 
 scripts/build-app.sh
-APP_NAME="UUyc companion"
+APP_NAME="KuUu companion"
 APP="build/$APP_NAME.app"
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :UUDisplayReleaseVersion' "$APP/Contents/Info.plist")"
-IMAGE_NAME="UUyc-companion-$VERSION.dmg"
+IMAGE_NAME="KuUu-companion-$VERSION.dmg"
 DMG_WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$DMG_WORK_DIR"' EXIT
 PAYLOAD_DIR="$DMG_WORK_DIR/payload"
@@ -20,18 +20,18 @@ mkdir -p "$PAYLOAD_DIR" dist
 ditto "$APP" "$PAYLOAD_DIR/$APP_NAME.app"
 ln -s /Applications "$PAYLOAD_DIR/Applications"
 cat > "$PAYLOAD_DIR/安装说明.txt" <<TEXT
-UUyc companion $VERSION（UU远程伴侣）
+KuUu companion $VERSION（KuUu 远程伴侣）
 
 ============================================================
 【升级用户请先看】覆盖安装后可能需要重新授权！
 ============================================================
 即使系统设置中的开关已经开启，旧授权也可能无法用于新版。
-如果伴侣的「权限设置」显示「未授权」，请按以下步骤处理：
+如果伴侣的「权限设置」显示「未授权」（仅使用 KuKu远程 时可跳过授权），请按以下步骤处理：
 
 1. 打开「系统设置 → 隐私与安全性 → 辅助功能」。
    macOS 27 中该项叫「设备控制和数据访问」。
-2. 选中旧的 UU远程伴侣 / UUyc companion / UUDisplay 条目，点「−」删除。
-3. 将「应用程序」中的新版 UUyc companion.app 重新加入列表并开启开关。
+2. 选中旧的 KuUu 远程伴侣 / KuUu companion / UU远程伴侣 / UUyc companion / UUDisplay 条目，点「−」删除。
+3. 将「应用程序」中的新版 KuUu companion.app 重新加入列表并开启开关。
 4. 回到伴侣的「权限设置」，确认显示「已授权」。
    若仍未生效，请退出伴侣，再从「应用程序」打开新版。
 
@@ -40,8 +40,8 @@ UUyc companion $VERSION（UU远程伴侣）
 
 当前维护者：r0n9。基于 AoyamaShou 的 UUyc companion 原项目分叉维护。
 
-将「UUyc companion.app」拖到「Applications」文件夹，然后从应用程序中打开。
-首次启动时按引导授予辅助功能权限，并填写设备分辨率。
+将「KuUu companion.app」拖到「Applications」文件夹，然后从应用程序中打开。
+首次启动时如使用 UU远程 请按引导授予辅助功能权限，并填写设备分辨率（KuKu远程 可免授权直接导入）。
 
 此构建未经过 Apple 公证。若系统阻止打开，请到「系统设置 → 隐私与安全性」允许打开。
 TEXT

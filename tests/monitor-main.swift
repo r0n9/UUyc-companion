@@ -6,6 +6,11 @@ enum UUReader {
     static var isTrusted: Bool { false }
     static func readControllers() -> [String]? { nil }
 }
+enum KuKuReader {
+    static func isOverlayWindow(_ window: [String: Any]) -> Bool { false }
+    static func overlayPresent() -> Bool { false }
+    static func readActiveController() -> String? { nil }
+}
 enum Log { static func info(_ message: String) {} }
 
 // 兼容旧 SDK 的 CFString 别名与新 SDK 的 CFRunLoopMode 包装类型。

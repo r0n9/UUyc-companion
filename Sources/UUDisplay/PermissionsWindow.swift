@@ -114,7 +114,7 @@ struct PermissionsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("允许 UU远程伴侣 读取设备名称").font(.title2.bold())
+                Text("允许 KuUu 远程伴侣 读取设备名称").font(.title2.bold())
                 Text("远程开始时，才能认出是哪台设备，并准备对应分辨率的虚拟屏。")
                     .foregroundStyle(.secondary)
             }
@@ -126,12 +126,12 @@ struct PermissionsView: View {
                 // macOS 27 起叫「设备控制和数据访问」，更早为「辅助功能」；固定取简体中文
                 title: Text(PermissionFlowResources.localizedString(
                     for: PermissionFlowResources.accessibilityName(), localeIdentifier: "zh-Hans")),
-                tag: "必需",
-                detail: "用来读取 UU远程 里显示的设备名称，不会读取你的其他内容。",
+                tag: "UU远程 必需",
+                detail: "用来读取 UU远程 里显示的设备名称，不会读取你的其他内容（仅使用 KuKu远程 时可点「稍后再说」跳过）。",
                 ok: model.axGranted,
                 okText: "已授权",
                 pendingText: "未授权",
-                tip: "点「授权」会打开系统设置，旁边会出现一个小窗口，把里面的 UU远程伴侣 拖进列表并开启开关。旧条目也可能显示为 UUyc companion 或 UUDisplay。"
+                tip: "点「授权」会打开系统设置，旁边会出现一个小窗口，把里面的 KuUu 远程伴侣 拖进列表并开启开关。旧条目也可能显示为 KuUu companion、UU远程伴侣、UUyc companion 或 UUDisplay。"
             ) {
                 PermissionFlowButton(
                     pane: .accessibility,

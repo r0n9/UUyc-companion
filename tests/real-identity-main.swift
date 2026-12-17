@@ -22,7 +22,7 @@ func online() -> [CGDirectDisplayID] {
             let occupied = Set(online().filter { CGDisplayVendorNumber($0) == VirtualDisplayIdentityPool.vendorID }.map { CGDisplaySerialNumber($0) })
             let serial = pool.reserve(occupiedSerials: occupied)!
             let descriptor = CGVirtualDisplayDescriptor()
-            descriptor.name = "UUyc companion"
+            descriptor.name = "KuUu companion"
             descriptor.maxPixelsWide = UInt32(width)
             descriptor.maxPixelsHigh = UInt32(height)
             descriptor.sizeInMillimeters = CGSize(width: Double(width) / 220 * 25.4, height: Double(height) / 220 * 25.4)

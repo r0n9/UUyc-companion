@@ -377,7 +377,7 @@ private final class Driver {
         precondition(ConfigurationSimulation.transactions.count == stoppedTransactions)
         ConfigurationSimulation.layoutChangeResponse = nil
         precondition(Set(DisplaySimulation.creations.map(\.serial)) == Set(VirtualDisplayIdentityPool.serials))
-        precondition(Set(DisplaySimulation.creations.map(\.name)) == ["UUyc companion"])
+        precondition(Set(DisplaySimulation.creations.map(\.name)) == ["KuUu companion"])
         precondition(DisplaySimulation.releases.count == DisplaySimulation.creations.count)
         print("PASS: display lifecycle, 30 reconnect cycles, redundant layout avoidance, retained recovery records, timeout protection, health-check backoff, two consecutive successes, manual physical recovery and shutdown")
     }

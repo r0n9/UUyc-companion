@@ -58,7 +58,7 @@ class MaintenanceTests(unittest.TestCase):
     def test_online_or_incomplete_or_unrelated_records_are_preserved(self):
         key, value = record(1)
         self.assertEqual(maintenance.stale_records({key: value}, {str(uuid.UUID(int=1))}), [])
-        for name in ("DELL U2414H", "UUyc companion impostor", "UUDisplay-other"):
+        for name in ("DELL U2414H", "KuUu companion impostor", "UUyc companion impostor", "UUDisplay-other"):
             key, value = record(4, name)
             self.assertEqual(maintenance.stale_records({key: value}, set()), [])
         key, value = record(5)

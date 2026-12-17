@@ -33,31 +33,75 @@ final class WizardModel: ObservableObject {
         }
     }
 
-    /// 从 UU远程「全部设备」导入；读到设备就以它为准并自动保存，读不到则保留已保存的列表
+    /// 首次打开时合并已有配置与可读取的 UU / KuKu 设备；保留现有自定义分辨率，不丢弃其他来源设备
     func load() {
         loading = true
         defer { loading = false }
         trusted = UUReader.isTrusted
-        rows = store.config.devices
+        var merged = store.config.devices
+        let kuku = (KuKuReader.readDevices() ?? []).map {
+            ImportedDevice(name: $0.name, isComputerGroup: $0.isComputerGroup, platform: $0.platform)
+        }
+        if !kuku.isEmpty {
+            merged = DeviceMerge.merge(kuku, into: merged, preferGroupFromImport: false).devices
+        }
+        if trusted {
+            if !UUReader.hasMainWindow { UUReader.showMainWindow(); Thread.sleep(forTimeInterval: 1) }
+            let uu = (UUReader.readDevices() ?? []).filter { !$0.isSelf }.map {
+                ImportedDevice(name: $0.name, isComputerGroup: $0.isComputerGroup, platform: $0.platform)
+            }
+            if !uu.isEmpty {
+                merged = DeviceMerge.merge(uu, into: merged, preferGroupFromImport: true).devices
+            }
+        }
+        rows = merged
+        if merged != store.config.devices { save() }
+        if rows.isEmpty && !trusted {
+            message = "未授予辅助功能权限，暂无法读取 UU远程 设备；如使用 KuKu远程，可直接点「导入 KuKu 设备」。"
+        } else if rows.isEmpty {
+            message = "没有读到设备列表。请打开 UU远程「全部设备」页面后点「导入 UU 设备」，或连接一次 KuKu远程 后点「导入 KuKu 设备」。"
+        } else if !trusted {
+            message = "未授予辅助功能权限，无法从 UU远程 读取新设备（KuKu远程 不受影响，同名设备共用下方分辨率配置）。"
+        } else {
+            message = "同名设备在 UU远程 与 KuKu远程 间共用同一份自定义分辨率配置。"
+        }
+    }
+
+    func importUU() {
+        loading = true
+        defer { loading = false }
+        trusted = UUReader.isTrusted
         guard trusted else {
-            message = "需要先完成授权，才能读到 UU远程 里的设备。授权后点「导入设备列表」。"
+            message = "需要先完成辅助功能授权，才能读取 UU远程 设备列表。授权后点「导入 UU 设备」（KuKu远程 无需此权限）。"
             return
         }
         if !UUReader.hasMainWindow { UUReader.showMainWindow(); Thread.sleep(forTimeInterval: 1) }
-        let found = (UUReader.readDevices() ?? []).filter { !$0.isSelf }
+        let found = (UUReader.readDevices() ?? []).filter { !$0.isSelf }.map {
+            ImportedDevice(name: $0.name, isComputerGroup: $0.isComputerGroup, platform: $0.platform)
+        }
         guard !found.isEmpty else {
-            message = "没有读到设备列表。请打开UU远程，点击「全部设备」页面，再回到本软件，点「导入设备列表」。"
+            message = "没有从 UU远程 读到设备列表。请打开 UU远程，点击「全部设备」页面后再点「导入 UU 设备」。"
             return
         }
-        // 已有设置保留；新设备：电脑不指定分辨率，平板/手机的分辨率留空由用户填写
-        rows = found.map { d in
-            var cfg = store.device(named: d.name)
-                ?? DeviceConfig.make(name: d.name, kind: Presets.guessKind(name: d.name, isComputerGroup: d.isComputerGroup))
-            cfg.uuComputer = d.isComputerGroup
-            cfg.platform = d.platform
-            return cfg
+        let res = DeviceMerge.merge(found, into: rows, preferGroupFromImport: true)
+        rows = res.devices
+        message = "已从 UU远程 导入 \(found.count) 台设备（新增 \(res.added) 台，沿用同名配置 \(res.matched) 台），并已自动保存。"
+        save()
+    }
+
+    func importKuKu() {
+        loading = true
+        defer { loading = false }
+        let found = (KuKuReader.readDevices() ?? []).map {
+            ImportedDevice(name: $0.name, isComputerGroup: $0.isComputerGroup, platform: $0.platform)
         }
-        message = "已从 UU远程 导入 \(found.count) 台设备（不含这台 Mac），并已自动保存。"
+        guard !found.isEmpty else {
+            message = "没有在 KuKu远程 记录里读到设备。请先用控制端通过 KuKu远程 连接一次本机，再点「导入 KuKu 设备」。"
+            return
+        }
+        let res = DeviceMerge.merge(found, into: rows, preferGroupFromImport: false)
+        rows = res.devices
+        message = "已从 KuKu远程 导入 \(found.count) 台设备（新增 \(res.added) 台，沿用同名配置 \(res.matched) 台），并已自动保存。"
         save()
     }
 
@@ -113,10 +157,10 @@ struct DeviceIcon: View {
     }
 
     @ViewBuilder private var glyph: some View {
-        switch cfg.platform ?? "" {
-        case "macos", "ios": Image(systemName: "apple.logo").font(.system(size: 17, weight: .medium))
+        switch (cfg.platform ?? "").lowercased() {
+        case "macos", "ios", "ipados": Image(systemName: "apple.logo").font(.system(size: 17, weight: .medium))
         case "android": AndroidGlyph().frame(width: 20, height: 20)
-        case "windows": Image(systemName: "square.grid.2x2.fill").font(.system(size: 15))
+        case "windows", "win": Image(systemName: "square.grid.2x2.fill").font(.system(size: 15))
         default: Image(systemName: cfg.inComputerGroup ? "desktopcomputer" : "ipad.and.iphone").font(.system(size: 15))
         }
     }
@@ -160,7 +204,7 @@ struct DeviceRow: View {
             .pickerStyle(.segmented).labelsHidden().frame(width: 190)
 
             if cfg.kind == .computer {
-                Text("不指定虚拟屏分辨率，由UU远程决定").foregroundStyle(.secondary)
+                Text("不指定虚拟屏分辨率，由远程软件决定").foregroundStyle(.secondary)
             } else {
                 TextField("宽", value: sizeBinding(\.width), format: .number.grouping(.never))
                     .frame(width: 62).multilineTextAlignment(.trailing)
@@ -213,10 +257,11 @@ struct WizardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text("为UU远程中已登录的设备指定虚拟屏的分辨率").font(.title2.bold())
+                Text("为远程设备指定虚拟屏的分辨率").font(.title2.bold())
                 Spacer()
                 if savedHint { Label("已自动保存", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
-                Button("导入设备列表") { model.load() }
+                Button("导入 UU 设备") { model.importUU() }
+                Button("导入 KuKu 设备") { model.importKuKu() }
             }
             if let m = model.message { Text(m).foregroundStyle(.secondary) }
             if !model.trusted {

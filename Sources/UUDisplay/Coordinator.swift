@@ -1,6 +1,12 @@
 // 连入/断开 → 选设备配置 → 建屏/还原
-// 只处理 UU 设备列表里、且填了分辨率的设备；读不到名字或认不出就不调整，交给 UU远程 自己处理
+// 只处理设备列表里、且填了分辨率的设备；读不到名字或认不出就不调整，交给远程软件自己处理
 import AppKit
+
+struct SwitchingNotice: Equatable {
+    let deviceName: String
+    let sizeLabel: String
+    let disablingPhysical: Bool
+}
 
 final class Coordinator {
     let monitor = UUMonitor()
@@ -11,7 +17,10 @@ final class Coordinator {
     private var audioRecoveryNotice: String?
     private let audioCapture: AudioCaptureMonitor
     private var audioRecoveryOutcome: AudioRecoveryStatus.Outcome?
+    private let readKuKuController: () -> String?
+    private let hasKuKuOverlay: () -> Bool
     var onShowAudioRecovery: (() -> Void)?
+    var onSwitchingNotice: ((SwitchingNotice?) -> Void)?
 
     /// 状态变化时通知菜单栏刷新
     var onChange: (() -> Void)?
@@ -27,9 +36,13 @@ final class Coordinator {
     var connected: Bool { monitor.connected || simulatedName != nil }
 
     init(audioReconnect: AudioReconnectWindow = AudioReconnectWindow(),
-         audioCapture: AudioCaptureMonitor = AudioCaptureMonitor()) {
+         audioCapture: AudioCaptureMonitor = AudioCaptureMonitor(),
+         readKuKuController: @escaping () -> String? = { KuKuReader.readActiveController() },
+         hasKuKuOverlay: @escaping () -> Bool = { KuKuReader.overlayPresent() }) {
         self.audioReconnect = audioReconnect
         self.audioCapture = audioCapture
+        self.readKuKuController = readKuKuController
+        self.hasKuKuOverlay = hasKuKuOverlay
         audioReconnect.onExpire = { [weak self] wasDisconnected in
             guard let self else { return }
             if wasDisconnected {
@@ -103,6 +116,7 @@ final class Coordinator {
         audioCapture.onChange = { [weak self] in self?.onChange?() }
         display.onChange = { [weak self] in
             guard let self else { return }
+            if self.display.isSettled { self.onSwitchingNotice?(nil) }
             if self.audioReconnect.isArmed,
                self.display.wedged || !self.display.physicalOff || self.display.activeDisplayID != self.audioReconnect.lease?.displayID {
                 self.cancelAudioRecovery()
@@ -157,6 +171,7 @@ final class Coordinator {
     }
 
     func handleDisconnect() {
+        onSwitchingNotice?(nil)
         audioRecoveryNotice = nil
         audioRecoveryOutcome = nil
         audioRecoveryError = nil
@@ -190,11 +205,23 @@ final class Coordinator {
     }
 
     private func readControllerName() -> String? {
+        switch monitor.activeSourceIsKuKu {
+        case .some(true):
+            return readKuKuController()
+        case .some(false):
+            return readUUControllerName()
+        case .none:
+            if let kuku = readKuKuController() { return kuku }
+            return readUUControllerName()
+        }
+    }
+
+    private func readUUControllerName() -> String? {
         guard UUReader.isTrusted else { return nil }
         switch UUReader.readControllers() {
         case .none:
-            // 主窗口没开：打开一次 UU 主界面再读
-            if !openedUUWindow {
+            // 主窗口没开：只有非 KuKu 会话时才打开一次 UU 主界面再读，避免 KuKu 连入时误弹 UU 窗口
+            if !openedUUWindow && !hasKuKuOverlay() {
                 openedUUWindow = true
                 Log.info("UU 主窗口未打开，尝试打开以读取控制端名称")
                 UUReader.showMainWindow()
@@ -241,7 +268,10 @@ final class Coordinator {
             return
         }
         if display.matches(cfg) { return }
+        onSwitchingNotice?(SwitchingNotice(deviceName: cfg.name, sizeLabel: cfg.sizeLabel,
+                                           disablingPhysical: physicalDisableAllowed))
         display.create(cfg)
+        if display.isSettled { onSwitchingNotice?(nil) }
     }
 
     // MARK: - 菜单操作
@@ -249,6 +279,7 @@ final class Coordinator {
     func setPaused(_ paused: Bool) {
         store.config.paused = paused
         if paused {
+            onSwitchingNotice?(nil)
             cancelAudioRecovery()
             namePoll?.invalidate()
             display.remove()
@@ -285,6 +316,7 @@ final class Coordinator {
     }
 
     func shutdown(completion: @escaping () -> Void) {
+        onSwitchingNotice?(nil)
         audioReconnect.cancel()
         audioCapture.updateContext(connected: false, displayID: nil, onlyVirtual: false)
         display.remove(completion: completion)

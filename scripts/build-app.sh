@@ -1,5 +1,5 @@
 #!/bin/zsh
-# 构建「UUyc companion.app」（中文系统显示为「UU远程伴侣」，「UUDisplay Signing」证书签名）。
+# 构建「KuUu companion.app」（中文系统显示为「KuUu 远程伴侣」，「UUDisplay Signing」证书签名）。
 # 用法：scripts/build-app.sh [--install]；CI 可通过 VERSION / RELEASE_VERSION 传入标签版本。
 # 对外名称已改，内部标识保持不变：Bundle ID com.corndog.uudisplay（辅助功能授权按它识别）、
 # 可执行文件 UUDisplay / UUDisplayWatchdog、配置目录与日志文件名
@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION="${VERSION:-1.1.4}"
+VERSION="${VERSION:-1.2.0}"
 # 对外发布标识包含 fork 维护者；macOS 标准版本字段使用纯数字。
 RELEASE_VERSION="${RELEASE_VERSION:-${VERSION}-r0n9}"
 if [[ ! "$VERSION" =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ||
@@ -17,7 +17,7 @@ if [[ ! "$VERSION" =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ||
   echo '❌ VERSION 必须是 x.y.z，RELEASE_VERSION 必须使用同一版本，可附加维护者、预发布或构建标识' >&2
   exit 2
 fi
-APP_NAME="UUyc companion"
+APP_NAME="KuUu companion"
 APP="build/$APP_NAME.app"
 LEGACY_APP="/Applications/UUDisplay.app"   # 改名前的安装位置
 SIGN_IDENTITY="${SIGN_IDENTITY:-UUDisplay Signing}"
@@ -31,7 +31,7 @@ fi
 swift build -c release --build-system native --product UUDisplay
 BIN="$(swift build -c release --build-system native --show-bin-path)/UUDisplay"
 
-rm -rf "$APP"
+rm -rf "$APP" "build/UUyc companion.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/UUDisplay"
 # 看门狗用独立文件名，避免 killall/pkill UUDisplay 时连同看门狗一起结束
@@ -50,8 +50,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleIdentifier</key><string>com.corndog.uudisplay</string>
   <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
   <key>CFBundleLocalizations</key><array><string>zh-Hans</string><string>en</string></array>
-  <key>CFBundleName</key><string>UUyc companion</string>
-  <key>CFBundleDisplayName</key><string>UUyc companion</string>
+  <key>CFBundleName</key><string>KuUu companion</string>
+  <key>CFBundleDisplayName</key><string>KuUu companion</string>
   <key>LSHasLocalizedDisplayName</key><true/>
   <key>CFBundleExecutable</key><string>UUDisplay</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
@@ -66,10 +66,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 # 看门狗 LaunchAgent 由 App 运行时写入 ~/Library/LaunchAgents 并用 launchctl 加载（见 WatchdogAgent）
-# 本地化名称：中文系统显示「UU远程伴侣」，其他语言显示「UUyc companion」
+# 本地化名称：中文系统显示「KuUu 远程伴侣」，其他语言显示「KuUu companion」
 mkdir -p "$APP/Contents/Resources/zh-Hans.lproj" "$APP/Contents/Resources/en.lproj"
-printf '"CFBundleDisplayName" = "UU远程伴侣";\n"CFBundleName" = "UU远程伴侣";\n' > "$APP/Contents/Resources/zh-Hans.lproj/InfoPlist.strings"
-printf '"CFBundleDisplayName" = "UUyc companion";\n"CFBundleName" = "UUyc companion";\n' > "$APP/Contents/Resources/en.lproj/InfoPlist.strings"
+printf '"CFBundleDisplayName" = "KuUu 远程伴侣";\n"CFBundleName" = "KuUu 远程伴侣";\n' > "$APP/Contents/Resources/zh-Hans.lproj/InfoPlist.strings"
+printf '"CFBundleDisplayName" = "KuUu companion";\n"CFBundleName" = "KuUu companion";\n' > "$APP/Contents/Resources/en.lproj/InfoPlist.strings"
 
 # 先签内嵌的看门狗可执行文件，再签整个 App
 codesign --force --sign "$SIGN_IDENTITY" --identifier com.corndog.uudisplay.watchdog "$APP/Contents/MacOS/UUDisplayWatchdog"
@@ -80,7 +80,7 @@ echo "✅ 已生成 $APP"
 if [[ "${1:-}" == "--install" ]]; then
   pkill -x UUDisplay 2>/dev/null && sleep 1 || true
   pkill -x UUDisplayWatchdog 2>/dev/null || true
-  rm -rf "$LEGACY_APP" "/Applications/$APP_NAME.app"
+  rm -rf "$LEGACY_APP" "/Applications/UUyc companion.app" "/Applications/$APP_NAME.app"
   cp -R "$APP" /Applications/
   open "/Applications/$APP_NAME.app"
   echo "✅ 已安装到 /Applications 并启动"
