@@ -1,8 +1,8 @@
 #!/bin/zsh
 # 构建「KuUu companion.app」（中文系统显示为「KuUu 远程伴侣」，「UUDisplay Signing」证书签名）。
 # 用法：scripts/build-app.sh [--install]；CI 可通过 VERSION / RELEASE_VERSION 传入标签版本。
-# 对外名称已改，内部标识保持不变：Bundle ID com.corndog.uudisplay（辅助功能授权按它识别）、
-# 可执行文件 UUDisplay / UUDisplayWatchdog、配置目录与日志文件名
+# 对外名称已改，内部标识：Bundle ID com.r0n9.kuuudisplay（辅助功能授权按它识别）、
+# 可执行文件 UUDisplay / UUDisplayWatchdog、配置目录与日志文件名保持不变
 # 固定证书签名后，签名要求不随每次构建变化，升级后「辅助功能」等授权可保留（ad-hoc 签名每次都会失效）
 # --install：复制到 /Applications 并启动
 set -euo pipefail
@@ -21,10 +21,18 @@ APP_NAME="KuUu companion"
 APP="build/$APP_NAME.app"
 LEGACY_APP="/Applications/UUDisplay.app"   # 改名前的安装位置
 SIGN_IDENTITY="${SIGN_IDENTITY:-UUDisplay Signing}"
+SIGN_KEYCHAIN="${SIGN_KEYCHAIN:-}"
 
 # SIGN_IDENTITY=- 表示 ad-hoc 签名（没有证书时从源码构建用；每次构建后辅助功能授权会失效）
-if [[ "$SIGN_IDENTITY" != "-" ]] && ! security find-identity -v -p codesigning | grep -q "\"$SIGN_IDENTITY\""; then
-  echo "❌ 钥匙串中找不到有效的代码签名证书「$SIGN_IDENTITY」；没有证书可用 SIGN_IDENTITY=- 改为 ad-hoc 签名" >&2
+# 不用 -v：自签证书未加入系统信任设置时仍可用于 codesign，只要出现在签名身份列表中即可。
+CODESIGN_KEYCHAIN_ARGS=()
+FIND_IDENTITY_ARGS=(-p codesigning)
+if [[ -n "$SIGN_KEYCHAIN" ]]; then
+  CODESIGN_KEYCHAIN_ARGS=(--keychain "$SIGN_KEYCHAIN")
+  FIND_IDENTITY_ARGS+=("$SIGN_KEYCHAIN")
+fi
+if [[ "$SIGN_IDENTITY" != "-" ]] && ! security find-identity "${FIND_IDENTITY_ARGS[@]}" | grep -Fq "\"$SIGN_IDENTITY\""; then
+  echo "❌ 钥匙串中找不到代码签名证书「$SIGN_IDENTITY」；没有证书可用 SIGN_IDENTITY=- 改为 ad-hoc 签名" >&2
   exit 1
 fi
 
@@ -47,7 +55,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleIdentifier</key><string>com.corndog.uudisplay</string>
+  <key>CFBundleIdentifier</key><string>com.r0n9.kuuudisplay</string>
   <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
   <key>CFBundleLocalizations</key><array><string>zh-Hans</string><string>en</string></array>
   <key>CFBundleName</key><string>KuUu companion</string>
@@ -72,9 +80,10 @@ printf '"CFBundleDisplayName" = "KuUu 远程伴侣";\n"CFBundleName" = "KuUu 远
 printf '"CFBundleDisplayName" = "KuUu companion";\n"CFBundleName" = "KuUu companion";\n' > "$APP/Contents/Resources/en.lproj/InfoPlist.strings"
 
 # 先签内嵌的看门狗可执行文件，再签整个 App
-codesign --force --sign "$SIGN_IDENTITY" --identifier com.corndog.uudisplay.watchdog "$APP/Contents/MacOS/UUDisplayWatchdog"
-codesign --force --sign "$SIGN_IDENTITY" --identifier com.corndog.uudisplay "$APP"
+codesign --force --sign "$SIGN_IDENTITY" "${CODESIGN_KEYCHAIN_ARGS[@]}" --identifier com.r0n9.kuuudisplay.watchdog "$APP/Contents/MacOS/UUDisplayWatchdog"
+codesign --force --sign "$SIGN_IDENTITY" "${CODESIGN_KEYCHAIN_ARGS[@]}" --identifier com.r0n9.kuuudisplay "$APP"
 codesign --verify --strict --deep "$APP"
+echo "签名要求：$(codesign -d -r- "$APP" 2>&1 | tr '\n' ' ')"
 echo "✅ 已生成 $APP"
 
 if [[ "${1:-}" == "--install" ]]; then

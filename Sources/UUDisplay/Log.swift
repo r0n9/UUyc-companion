@@ -1,9 +1,9 @@
-// 简易日志：同时输出到 stdout 和 ~/Library/Logs/UUDisplay.log
+// 简易日志：同时输出到 stdout 和 ~/Library/Logs/KuUuDisplay.log
 import Foundation
 
 enum Log {
     private static let url = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("Logs/UUDisplay.log")
+        .appendingPathComponent("Logs/KuUuDisplay.log")
     private static let fmt: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS"

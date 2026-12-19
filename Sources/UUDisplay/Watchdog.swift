@@ -84,9 +84,14 @@ enum Watchdog {
 /// 不用 SMAppService.agent：自签证书（无 Team ID）签名时，BTM 生成的启动约束为空 cdhash 列表，
 /// launchd 持续 spawn 失败（EX_CONFIG / OS_REASON_CODESIGNING）。
 enum WatchdogAgent {
-    static let label = "com.corndog.uudisplay.watchdog-agent"
+    static let label = "com.r0n9.kuuudisplay.watchdog-agent"
+    /// 改用 com.r0n9.kuuudisplay 前的 LaunchAgent 标识，升级时清理以避免双看门狗并存
+    static let legacyAgentLabel = "com.corndog.uudisplay.watchdog-agent"
     static var plistURL: URL {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/LaunchAgents/\(label).plist")
+    }
+    static var legacyAgentPlistURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/LaunchAgents/\(legacyAgentLabel).plist")
     }
     static var executable: URL { Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/UUDisplayWatchdog") }
     private static var domain: String { "gui/\(getuid())" }
@@ -116,7 +121,7 @@ enum WatchdogAgent {
             "ProcessType": "Interactive",
             "LimitLoadToSessionType": "Aqua",
             // 让「登录项与扩展」把它显示为本 App（名称、图标），而不是一个陌生的可执行文件
-            "AssociatedBundleIdentifiers": [Bundle.main.bundleIdentifier ?? "com.corndog.uudisplay"],
+            "AssociatedBundleIdentifiers": [Bundle.main.bundleIdentifier ?? "com.r0n9.kuuudisplay"],
         ]
         return (try? PropertyListSerialization.data(fromPropertyList: dict, format: .xml, options: 0)) ?? Data()
     }
@@ -127,7 +132,7 @@ enum WatchdogAgent {
             Log.info("⚠️ 找不到看门狗可执行文件，跳过安装：\(executable.path)")
             return
         }
-        migrateFromSMAppService()
+        migrateLegacyAgents()
         let data = plistData
         let changed = (try? Data(contentsOf: plistURL)) != data
         if changed {
@@ -151,7 +156,7 @@ enum WatchdogAgent {
 
     /// 卸载：停止并移除 LaunchAgent（用户在设置里关闭看门狗，或从未开启）
     static func uninstall() {
-        migrateFromSMAppService()
+        migrateLegacyAgents()
         let loaded = isLoaded
         if loaded { launchctl(["bootout", "\(domain)/\(label)"]) }
         let existed = FileManager.default.fileExists(atPath: plistURL.path)
@@ -160,12 +165,18 @@ enum WatchdogAgent {
         try? FileManager.default.removeItem(at: Heartbeat.watchdogURL)
     }
 
-    /// 清理旧版 SMAppService 注册的看门狗（launchd 中仍在反复 spawn 失败）
-    private static func migrateFromSMAppService() {
-        guard launchctl(["print", "\(domain)/\(Watchdog.legacyLabel)"]) == 0 else { return }
-        SMAppService.agent(plistName: "\(Watchdog.legacyLabel).plist").unregister { error in
-            Log.info(error == nil ? "已注销旧版看门狗（SMAppService）" : "⚠️ 注销旧版看门狗：\(error!.localizedDescription)")
+    /// 清理旧版 SMAppService 与旧 Bundle ID 的 LaunchAgent 看门狗
+    private static func migrateLegacyAgents() {
+        if launchctl(["print", "\(domain)/\(Watchdog.legacyLabel)"]) == 0 {
+            SMAppService.agent(plistName: "\(Watchdog.legacyLabel).plist").unregister { error in
+                Log.info(error == nil ? "已注销旧版看门狗（SMAppService）" : "⚠️ 注销旧版看门狗：\(error!.localizedDescription)")
+            }
+            launchctl(["bootout", "\(domain)/\(Watchdog.legacyLabel)"])
         }
-        launchctl(["bootout", "\(domain)/\(Watchdog.legacyLabel)"])
+        let legacyLoaded = launchctl(["print", "\(domain)/\(legacyAgentLabel)"]) == 0
+        if legacyLoaded { launchctl(["bootout", "\(domain)/\(legacyAgentLabel)"]) }
+        let legacyExisted = FileManager.default.fileExists(atPath: legacyAgentPlistURL.path)
+        if legacyExisted { try? FileManager.default.removeItem(at: legacyAgentPlistURL) }
+        if legacyLoaded || legacyExisted { Log.info("已清理旧标识看门狗（\(legacyAgentLabel)）") }
     }
 }

@@ -21,5 +21,7 @@ swiftc Sources/UUDisplay/AudioCaptureState.swift Sources/UUDisplay/AudioReconnec
 "$TEST_DIR/audio-recovery-tests"
 swiftc Sources/UUDisplay/AudioCaptureState.swift Sources/UUDisplay/AudioCaptureMonitor.swift tests/audio-capture-main.swift -o "$TEST_DIR/audio-capture-tests"
 "$TEST_DIR/audio-capture-tests"
+swiftc Sources/UUDisplay/UpdateCore.swift tests/updater-main.swift -o "$TEST_DIR/updater-tests"
+"$TEST_DIR/updater-tests"
 python3 tests/reconnect-audio.py
 python3 tests/colorsync-maintenance.py

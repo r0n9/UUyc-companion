@@ -5,6 +5,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let coordinator: Coordinator
     private let openSettings: (SettingsPane?) -> Void
+    private let checkForUpdates: () -> Void
+    private let availableUpdateVersion: () -> String?
     private let store = ConfigStore.shared
     private var connectionStatusItem: NSMenuItem?
     private var connectionStatusView: MenuConnectionStatusView?
@@ -12,9 +14,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private var connectionDebugPrefix = ""
     private var audioDebugPrefix = ""
 
-    init(coordinator: Coordinator, openSettings: @escaping (SettingsPane?) -> Void) {
+    init(coordinator: Coordinator,
+         openSettings: @escaping (SettingsPane?) -> Void,
+         checkForUpdates: @escaping () -> Void = {},
+         availableUpdateVersion: @escaping () -> String? = { nil }) {
         self.coordinator = coordinator
         self.openSettings = openSettings
+        self.checkForUpdates = checkForUpdates
+        self.availableUpdateVersion = availableUpdateVersion
         super.init()
         let menu = NSMenu()
         menu.delegate = self
@@ -73,6 +80,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             menu.addItem(audio)
         }
         menu.addItem(.separator())
+        if let newVersion = availableUpdateVersion() {
+            menu.addItem(action("发现新版本 \(newVersion)…", #selector(openUpdates), symbol: "arrow.down.circle.fill"))
+        } else {
+            menu.addItem(action("检查更新…", #selector(openUpdates), symbol: "arrow.triangle.2.circlepath"))
+        }
         menu.addItem(action("设置…", #selector(reconfigure), symbol: "gearshape", key: ","))
         menu.addItem(action("完全退出", #selector(quit), symbol: "power", key: "q"))
         refresh()
@@ -141,6 +153,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
 
     @objc private func reconfigure() { openSettings(nil) }
+    @objc private func openUpdates() { checkForUpdates() }
 
     @objc private func toggleDisablePhysical() { coordinator.setDisablePhysical(!store.config.shouldDisablePhysical) }
     @objc private func recoverAudio() { coordinator.requestAudioRecovery() }

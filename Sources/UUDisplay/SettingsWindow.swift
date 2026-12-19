@@ -34,6 +34,9 @@ final class SettingsModel: ObservableObject {
     var restorePhysical: (() -> Void)?
     var openPermissions: (() -> Void)?
     var openTour: (() -> Void)?
+    var checkForUpdates: (() -> Void)?
+    var availableUpdateVersion: (() -> String?)?
+    @Published var updateVersion: String?
     var beginAudioRecovery: (() -> Void)?
     var audioRecoveryStatus: (() -> AudioRecoveryStatus)?
     var audioCaptureStatus: (() -> AudioCaptureStatus)?
@@ -66,6 +69,8 @@ final class SettingsModel: ObservableObject {
         if off != physicalOff { physicalOff = off }
         let login = SMAppService.mainApp.status == .enabled
         if login != launchAtLogin { launchAtLogin = login }
+        let latest = availableUpdateVersion?()
+        if latest != updateVersion { updateVersion = latest }
     }
 
     /// 点同一个按钮再次收起；兜底面板只在开启软关闭后可展开
@@ -518,6 +523,7 @@ struct SettingsView: View {
 
             // 下：关于 / 完全退出
             HStack(spacing: 10) {
+                Button(model.updateVersion.map { "发现新版本 \($0)…" } ?? "检查更新…") { model.checkForUpdates?() }
                 Spacer()
                 Button("关于 KuUu 远程伴侣") { model.showAbout() }
                 Button("完全退出", role: .destructive) { model.quitCompletely() }
@@ -539,6 +545,8 @@ final class SettingsWindowController {
     var currentWindow: NSWindow? { window }
     var openPermissions: (() -> Void)?
     var openTour: (() -> Void)?
+    var checkForUpdates: (() -> Void)?
+    var availableUpdateVersion: (() -> String?)?
     var onConfigChanged: (() -> Void)?
     var setDisablePhysical: ((Bool) -> Void)?
     var setPaused: ((Bool) -> Void)?
@@ -568,6 +576,8 @@ final class SettingsWindowController {
         model.refreshAudioCapture = refreshAudioCapture
         model.openPermissions = openPermissions
         model.openTour = openTour
+        model.checkForUpdates = checkForUpdates
+        model.availableUpdateVersion = availableUpdateVersion
         model.start()
         self.model = model
         // 用 NSHostingController 作为内容控制器：窗口尺寸随 SwiftUI 内容（展开/收起）自动调整。

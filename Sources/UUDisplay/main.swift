@@ -36,17 +36,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let tour = TourController()
     let audioRecoveryGuide = AudioRecoveryGuide()
     let switchingOverlay = SwitchingOverlayController()
+    let updater = UpdateManager()
     var statusBar: StatusBarController?
     private var heartbeatTimer: Timer?
     private var hotKeyRef: EventHotKeyRef?
     private var demoController: PermissionFlowController?
     private var terminating = false
+    private var restartingForUpdate = false
 
     func applicationDidFinishLaunching(_ note: Notification) {
         Log.info("启动 UUDisplay，辅助功能权限：\(UUReader.isTrusted)")
-        statusBar = StatusBarController(coordinator: coordinator,
-                                        openSettings: { [weak self] in self?.settings.show(pane: $0) })
+        statusBar = StatusBarController(
+            coordinator: coordinator,
+            openSettings: { [weak self] in self?.settings.show(pane: $0) },
+            checkForUpdates: { [weak self] in self?.updater.checkManually() },
+            availableUpdateVersion: { [weak self] in self?.updater.availableVersion }
+        )
         settings.openPermissions = { [weak self] in self?.permissions.show() }
+        settings.checkForUpdates = { [weak self] in self?.updater.checkManually() }
+        settings.availableUpdateVersion = { [weak self] in self?.updater.availableVersion }
+        AboutPage.onCheckForUpdates = { [weak self] in self?.updater.checkManually() }
+        updater.isSessionActive = { [weak self] in self?.coordinator.connected ?? false }
+        updater.onChange = { [weak self] in self?.statusBar?.refresh() }
+        updater.onRequestQuit = { [weak self] in
+            self?.restartingForUpdate = true
+            NSApp.terminate(nil)
+        }
         settings.onConfigChanged = { [weak self] in self?.coordinator.configChanged() }
         settings.setDisablePhysical = { [weak self] in self?.coordinator.setDisablePhysical($0) }
         settings.setPaused = { [weak self] in self?.coordinator.setPaused($0) }
@@ -72,12 +87,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         coordinator.onSwitchingNotice = { [weak self] notice in
             self?.switchingOverlay.update(notice)
         }
+        coordinator.onStartupRecovery = { [weak self] in
+            self?.switchingOverlay.showStartupRecovery()
+        }
         AboutPage.setUpDebugLabels()
 
         let args = CommandLine.arguments
         // 调试：渲染设置窗口各面板后退出：--render-settings <目录>
         if let i = args.firstIndex(of: "--render-about"), i + 1 < args.count {
             AboutPage.render(to: URL(fileURLWithPath: args[i + 1]))
+            exit(0)
+        }
+        if let i = args.firstIndex(of: "--render-update"), i + 1 < args.count {
+            UpdateWindowController.render(to: URL(fileURLWithPath: args[i + 1]))
             exit(0)
         }
         if let i = args.firstIndex(of: "--render-settings"), i + 1 < args.count {
@@ -164,6 +186,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         registerWatchdog()
         coordinator.start()
+        updater.startAutomaticChecks()
         // 首次启动先看功能导览；缺权限再走授权引导，完成（或稍后再说）后进入设备配置
         let configure = { [weak self] in
             if !ConfigStore.shared.isConfigured { self?.settings.show(pane: .controller) }
@@ -189,6 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if terminating { return .terminateNow }
         terminating = true
+        switchingOverlay.showShutdown(restartingForUpdate: restartingForUpdate)
         var done = false
         let finish = {
             guard !done else { return }

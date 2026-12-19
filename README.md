@@ -19,7 +19,7 @@
 
 ---
 
-本仓库由 **r0n9** 基于 [AoyamaShou 的 UUyc companion](https://github.com/aoyamashou/UUyc-companion) 分叉维护，当前对外名称已更新为 **KuUu 远程伴侣（KuUu companion）**，同时支持 **UU远程** 与 **KuKu远程**（内部包标识 `com.corndog.uudisplay` 与数据目录保留不变，以兼容升级授权与原有配置）。此版本移除了私有构建依赖，修复反复连接或调整分辨率时的虚拟屏身份累积，并提供 DMG 打包与 ColorSync 维护工具。原作者与开源组件的致谢保留在“关于”窗口及许可证中。
+本仓库由 **r0n9** 基于 [AoyamaShou 的 UUyc companion](https://github.com/aoyamashou/UUyc-companion) 分叉维护，当前对外名称已更新为 **KuUu 远程伴侣（KuUu companion）**，同时支持 **UU远程** 与 **KuKu远程**（内部包标识已更新为 `com.r0n9.kuuudisplay`，数据目录已迁至 `~/Library/Application Support/KuUuDisplay` 并自动从旧 `UUDisplay` 目录迁移配置，日志路径为 `~/Library/Logs/KuUuDisplay.log`）。此版本移除了私有构建依赖，修复反复连接或调整分辨率时的虚拟屏身份累积，并提供 DMG 打包与 ColorSync 维护工具。原作者与开源组件的致谢保留在“关于”窗口及许可证中。
 
 ## 为什么需要它
 
@@ -280,7 +280,7 @@ python3 scripts/reconnect-audio.py --device <目标Mac的设备ID>
 4. 可选：删除设置和日志
 
    ```bash
-   rm -rf ~/Library/Application\ Support/UUDisplay ~/Library/Logs/UUDisplay.log
+   rm -rf ~/Library/Application\ Support/KuUuDisplay ~/Library/Logs/KuUuDisplay.log ~/Library/Logs/KuUuDisplay-updater.log
    ```
 
 5. 可选：在「系统设置 › 隐私与安全性 › 设备控制和数据访问（辅助功能）」里删掉 KuUu 远程伴侣

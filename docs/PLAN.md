@@ -35,7 +35,7 @@ macOS 菜单栏工具：本机被 UU远程 控制时，按控制端设备自动�
 - 虚拟屏：复用 FreeDisplay（MIT）的 CGVirtualDisplay ObjC 桥接头文件，放独立 ObjC target
 - 主屏切换/还原：`CGBeginDisplayConfiguration` + `CGConfigureDisplayOrigin`（新屏放 (0,0) 即为主屏）
 - UU 状态读取：AXUIElement（优先）→ UU 日志 → lsof/nettop → ScreenCaptureKit 截图 + Vision OCR（兜底）
-- 配置存储：`~/Library/Application Support/UUDisplay/config.json`
+- 配置存储：`~/Library/Application Support/KuUuDisplay/config.json`
 - 自启：`SMAppService.mainApp`
 
 ## 模块划分

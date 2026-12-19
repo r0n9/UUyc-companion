@@ -92,6 +92,7 @@ private struct AboutView: View {
                     Text("版本 \(version)").foregroundStyle(.secondary)
                 }
                 Spacer()
+                Button("检查更新…") { AboutPage.onCheckForUpdates?() }
                 Button("项目仓库") { AboutInfo.open(AboutInfo.repository) }
             }
             Text("由 r0n9 基于 AoyamaShou 的 UUyc companion 原项目维护，同时支持 UU远程 与 KuKu远程，自动匹配控制端分辨率，改善 Mac 被控显示体验。")
@@ -272,6 +273,7 @@ final class AboutWindowController {
 
 /// 保留应用入口使用的接口，窗口与调试编号均由本仓库实现。
 enum AboutPage {
+    static var onCheckForUpdates: (() -> Void)?
     static func show() { AboutWindowController.shared.show() }
     static func render(to url: URL) { AboutWindowController.render(to: url) }
     static func setUpDebugLabels() { DebugLabels.start() }

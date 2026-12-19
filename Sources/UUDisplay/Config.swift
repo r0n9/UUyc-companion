@@ -117,13 +117,46 @@ struct AppConfig: Codable {
     var shouldRunWatchdog: Bool { watchdogEnabled ?? false }
     /// 是否已看过首次启动功能导览
     var tourShown: Bool?
+    /// 启动与定时自动检查更新（缺省开启）
+    var autoCheckUpdates: Bool?
+    var shouldAutoCheckUpdates: Bool { autoCheckUpdates ?? true }
+    /// 用户选择「跳过此版本」的发布版本号
+    var skippedUpdateVersion: String?
+    /// 上次检查更新的时间戳（epoch 秒）
+    var lastUpdateCheck: TimeInterval?
 }
 
 final class ConfigStore {
     static let shared = ConfigStore()
 
-    static let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("UUDisplay", isDirectory: true)
+    private static let applicationSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    static let legacyDir = applicationSupport.appendingPathComponent("UUDisplay", isDirectory: true)
+    static let dir: URL = {
+        let newDir = applicationSupport.appendingPathComponent("KuUuDisplay", isDirectory: true)
+        migrateLegacyDirectoryIfNeeded(from: legacyDir, to: newDir)
+        return newDir
+    }()
+    private static let migratedFiles = [
+        "config.json",
+        "display-identities.json",
+        "disabled-displays.json",
+        "session.json",
+    ]
+
+    /// 首次切换到 KuUuDisplay 目录时，非破坏性地从旧 UUDisplay 目录复制持久配置与状态文件
+    static func migrateLegacyDirectoryIfNeeded(from legacyDir: URL, to newDir: URL,
+                                               fileManager: FileManager = .default) {
+        guard fileManager.fileExists(atPath: legacyDir.path) else { return }
+        for filename in migratedFiles {
+            let source = legacyDir.appendingPathComponent(filename)
+            let destination = newDir.appendingPathComponent(filename)
+            guard fileManager.fileExists(atPath: source.path),
+                  !fileManager.fileExists(atPath: destination.path) else { continue }
+            try? fileManager.createDirectory(at: newDir, withIntermediateDirectories: true)
+            try? fileManager.copyItem(at: source, to: destination)
+        }
+    }
+
     private let url: URL
 
     var config: AppConfig {

@@ -3,14 +3,48 @@ import AppKit
 import QuartzCore
 import SwiftUI
 
-private struct SwitchingOverlayView: View {
-    let notice: SwitchingNotice
+private enum OverlayContent {
+    case switching(SwitchingNotice)
+    case recovering
+    case shuttingDown(restartingForUpdate: Bool)
 
-    private var subtitle: String {
-        notice.disablingPhysical
-            ? "目标分辨率 \(notice.sizeLabel) · 画面将短暂停顿数秒，随后仅保留虚拟屏"
-            : "目标分辨率 \(notice.sizeLabel) · 画面将短暂停顿数秒，完成后自动恢复"
+    var icon: String {
+        switch self {
+        case .switching: return "display.2"
+        case .recovering: return "arrow.counterclockwise"
+        case .shuttingDown(let restarting): return restarting ? "arrow.triangle.2.circlepath" : "power"
+        }
     }
+
+    var title: String {
+        switch self {
+        case .switching(let notice):
+            return "正在为「\(notice.deviceName)」切换虚拟屏"
+        case .recovering:
+            return "正在恢复屏幕状态"
+        case .shuttingDown(let restarting):
+            return restarting ? "正在重启并安装更新" : "正在退出 KuUu 远程伴侣"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .switching(let notice):
+            return notice.disablingPhysical
+                ? "目标分辨率 \(notice.sizeLabel) · 画面将短暂停顿数秒，随后仅保留虚拟屏"
+                : "目标分辨率 \(notice.sizeLabel) · 画面将短暂停顿数秒，完成后自动恢复"
+        case .recovering:
+            return "检测到上次未完成的屏幕调整，正在还原显示布局…"
+        case .shuttingDown(let restarting):
+            return restarting
+                ? "正在恢复屏幕状态，完成后自动重新打开…"
+                : "正在恢复屏幕并清理临时状态，请稍候…"
+        }
+    }
+}
+
+private struct SwitchingOverlayView: View {
+    let content: OverlayContent
 
     var body: some View {
         HStack(spacing: 16) {
@@ -18,20 +52,20 @@ private struct SwitchingOverlayView: View {
                 RoundedRectangle(cornerRadius: 12)
                     .fill(Color.accentColor.opacity(0.22))
                     .frame(width: 48, height: 48)
-                Image(systemName: "display.2")
+                Image(systemName: content.icon)
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(.white)
             }
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    Text("正在为「\(notice.deviceName)」切换虚拟屏")
+                    Text(content.title)
                         .font(.system(size: 17, weight: .bold))
                         .foregroundStyle(.white)
                     ProgressView()
                         .controlSize(.small)
                         .environment(\.colorScheme, .dark)
                 }
-                Text(subtitle)
+                Text(content.subtitle)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Color.white.opacity(0.85))
             }
@@ -72,23 +106,36 @@ private struct VisualEffectBlur: NSViewRepresentable {
 @MainActor
 final class SwitchingOverlayController {
     private var windows: [NSWindow] = []
-    private var current: SwitchingNotice?
+    private var current: OverlayContent?
+    private var shuttingDown = false
     private var safetyTimer: Timer?
     private var screenObserver: NSObjectProtocol?
     private var hideGeneration = 0
 
     func update(_ notice: SwitchingNotice?) {
+        // 退出收尾期间忽略 Coordinator.shutdown 发出的 nil，避免提前把收尾浮层淡出
+        guard !shuttingDown else { return }
         guard let notice else {
             hide()
             return
         }
-        show(notice)
+        show(.switching(notice))
     }
 
-    private func show(_ notice: SwitchingNotice) {
+    func showStartupRecovery() {
+        guard !shuttingDown else { return }
+        show(.recovering)
+    }
+
+    func showShutdown(restartingForUpdate: Bool = false) {
+        shuttingDown = true
+        show(.shuttingDown(restartingForUpdate: restartingForUpdate))
+    }
+
+    private func show(_ content: OverlayContent) {
         hideGeneration += 1
-        current = notice
-        rebuildWindows(for: notice)
+        current = content
+        rebuildWindows(for: content)
         safetyTimer?.invalidate()
         safetyTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: false) { [weak self] _ in
             Task { @MainActor [weak self] in self?.hide() }
@@ -131,12 +178,12 @@ final class SwitchingOverlayController {
         })
     }
 
-    private func rebuildWindows(for notice: SwitchingNotice) {
+    private func rebuildWindows(for content: OverlayContent) {
         windows.forEach { $0.orderOut(nil) }
         windows.removeAll()
         let level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.screenSaverWindow)) + 10)
         for screen in NSScreen.screens {
-            let view = NSHostingView(rootView: SwitchingOverlayView(notice: notice))
+            let view = NSHostingView(rootView: SwitchingOverlayView(content: content))
             view.frame = NSRect(origin: .zero, size: view.fittingSize)
             view.layoutSubtreeIfNeeded()
             let size = view.fittingSize

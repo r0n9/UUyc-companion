@@ -1,6 +1,6 @@
 // 调试：给界面元素标编号，方便口头指认（「关于」窗口里的 Debug 按钮开关）
 // 不改各界面代码：遍历本进程窗口的辅助功能树，在窗口上方盖一层透明子窗口画编号；
-// 菜单项则在标题前加编号。编号对照表写到 ~/Library/Application Support/UUDisplay/ui-labels.txt
+// 菜单项则在标题前加编号。编号对照表写到 ~/Library/Application Support/KuUuDisplay/ui-labels.txt
 import AppKit
 
 enum DebugLabels {

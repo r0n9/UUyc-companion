@@ -61,6 +61,7 @@ final class DisplayManager {
     var wedged = false
     var recoveryNeedsRestart = false
     var isSettled = true
+    var isRecovering = false
     var creations = 0
     var removals = 0
     var isActive: Bool { current != nil }

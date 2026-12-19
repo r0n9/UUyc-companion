@@ -90,6 +90,7 @@ final class DisplayManager {
         return onlineDisplayIDs()?.contains(id) == true
     }
     var isSettled: Bool { !busy }
+    var isRecovering: Bool { recovering }
     var physicalOff: Bool { PhysicalDisplays.pending != nil }
     var onlyVirtualDisplaysOnline: Bool {
         guard let ids = onlineDisplayIDs(), !ids.isEmpty else { return false }

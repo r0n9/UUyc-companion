@@ -21,6 +21,7 @@ final class Coordinator {
     private let hasKuKuOverlay: () -> Bool
     var onShowAudioRecovery: (() -> Void)?
     var onSwitchingNotice: ((SwitchingNotice?) -> Void)?
+    var onStartupRecovery: (() -> Void)?
 
     /// 状态变化时通知菜单栏刷新
     var onChange: (() -> Void)?
@@ -125,6 +126,7 @@ final class Coordinator {
         }
         display.shouldDisablePhysical = { [weak self] in self?.physicalDisableAllowed ?? false }
         display.recoverIfNeeded()
+        if display.isRecovering { onStartupRecovery?() }
         monitor.onConnect = { [weak self] in self?.handleConnect() }
         monitor.onDisconnect = { [weak self] in self?.handleDisconnect() }
         monitor.start()
