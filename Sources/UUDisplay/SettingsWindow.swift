@@ -29,6 +29,7 @@ final class SettingsModel: ObservableObject {
 
     let devices = WizardModel()
     var onConfigChanged: (() -> Void)?
+    var onLayoutChanged: (() -> Void)?
     var setDisablePhysical: ((Bool) -> Void)?
     var setPaused: ((Bool) -> Void)?
     var restorePhysical: (() -> Void)?
@@ -79,6 +80,7 @@ final class SettingsModel: ObservableObject {
         withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
             expanded = expanded == pane ? nil : pane
         }
+        onLayoutChanged?()
     }
 
     /// 设备列表自动保存后：按新配置重新应用，并短暂显示「已自动保存」
@@ -103,14 +105,20 @@ final class SettingsModel: ObservableObject {
         autoVirtual = on
         setPaused?(!on)
         Log.info("设置：自动启动虚拟屏 → \(on ? "开" : "关")")
-        if !fallbackAvailable && expanded == .fallback { withAnimation { expanded = nil } }
+        if !fallbackAvailable && expanded == .fallback {
+            withAnimation { expanded = nil }
+            onLayoutChanged?()
+        }
     }
 
     func toggleDisablePhysical(_ on: Bool) {
         disablePhysical = on
         setDisablePhysical?(on)
         Log.info("设置：自动软关闭物理屏 → \(on ? "开" : "关")")
-        if !on && expanded == .fallback { withAnimation { expanded = nil } }
+        if !on && expanded == .fallback {
+            withAnimation { expanded = nil }
+            onLayoutChanged?()
+        }
     }
 
     /// 只有在这里开启，看门狗才会安装为 LaunchAgent 并加载；关闭即卸载
@@ -454,21 +462,17 @@ struct SettingsView: View {
         case .controller:
             WizardView(model: model.devices, openPermissions: model.openPermissions, embedded: true,
                        savedHint: model.savedHint)
-                .frame(height: 500)
+                .frame(minHeight: 460, idealHeight: 500)
         case .controlled:
             ControlledPanel(model: model)
         case .fallback:
-            if forRender {
-                FallbackPanel(model: model)
-            } else {
-                ScrollView { FallbackPanel(model: model) }.frame(height: 520)
-            }
+            FallbackPanel(model: model)
         case .none:
             EmptyView()
         }
     }
 
-    var body: some View {
+    private var scrollableBody: some View {
         VStack(spacing: 0) {
             // 上：工作原理图
             HStack(alignment: .top, spacing: 0) {
@@ -501,7 +505,12 @@ struct SettingsView: View {
                     .padding(.bottom, 16)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
+        }
+        .frame(maxWidth: .infinity)
+    }
 
+    private var footerBar: some View {
+        VStack(spacing: 0) {
             Divider()
 
             // 中：常用操作
@@ -532,14 +541,37 @@ struct SettingsView: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 14)
         }
-        .frame(width: 900)
-        .clipped()
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    var body: some View {
+        if forRender {
+            VStack(spacing: 0) {
+                scrollableBody
+                footerBar
+            }
+            .frame(width: 900)
+            .clipped()
+        } else {
+            VStack(spacing: 0) {
+                ScrollView(.vertical) {
+                    scrollableBody
+                }
+                footerBar
+            }
+            .frame(minWidth: 720, idealWidth: 900, maxWidth: .infinity, maxHeight: .infinity)
+        }
     }
 }
 
 final class SettingsWindowController {
+    private static let minContentSize = NSSize(width: 720, height: 340)
+    private static let idealContentWidth: CGFloat = 900
+    private static let screenMargin: CGFloat = 24
+
     private var window: NSWindow?
     private var model: SettingsModel?
+    private var screenObserver: NSObjectProtocol?
     /// 自测用：当前设置窗口的模型与窗口
     var currentModel: SettingsModel? { model }
     var currentWindow: NSWindow? { window }
@@ -548,6 +580,7 @@ final class SettingsWindowController {
     var checkForUpdates: (() -> Void)?
     var availableUpdateVersion: (() -> String?)?
     var onConfigChanged: (() -> Void)?
+    var onLayoutChanged: (() -> Void)?
     var setDisablePhysical: ((Bool) -> Void)?
     var setPaused: ((Bool) -> Void)?
     var restorePhysical: (() -> Void)?
@@ -578,26 +611,116 @@ final class SettingsWindowController {
         model.openTour = openTour
         model.checkForUpdates = checkForUpdates
         model.availableUpdateVersion = availableUpdateVersion
+        model.onLayoutChanged = { [weak self] in
+            DispatchQueue.main.async { self?.fitWindow(animated: true, centerIfNew: false) }
+        }
         model.start()
         self.model = model
-        // 用 NSHostingController 作为内容控制器：窗口尺寸随 SwiftUI 内容（展开/收起）自动调整。
-        // 注意：直接给 NSHostingView 设 sizingOptions = .preferredContentSize 会让窗口初始尺寸为 0×0（看不见）
+        // 禁用 preferredContentSize 自动撑满：改由 controller 按屏幕 visibleFrame 夹紧窗口尺寸，
+        // 中间内容区可滚动、底部操作栏固定可见，且允许用户自由拖拽缩放。
         let hosting = NSHostingController(rootView: SettingsView(model: model))
-        hosting.sizingOptions = [.preferredContentSize]
+        hosting.sizingOptions = []
         let w = NSWindow(contentViewController: hosting)
-        w.styleMask = [.titled, .closable, .miniaturizable]
+        w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
         w.title = "设置"
         w.isReleasedWhenClosed = false
-        w.setContentSize(hosting.view.fittingSize)  // 先定好尺寸再居中，否则按 0×0 居中会偏到右侧
-        w.center()
+        w.contentMinSize = Self.minContentSize
+        window = w
+        fitWindow(animated: false, centerIfNew: true)
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.clampWindowToVisibleScreen()
+        }
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { [weak self] _ in
+            if let obs = self?.screenObserver {
+                NotificationCenter.default.removeObserver(obs)
+                self?.screenObserver = nil
+            }
             self?.model?.stop()
             self?.model = nil
             self?.window = nil
         }
-        window = w
         w.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// 测量完整（非滚动）内容的自然尺寸，用于大屏自动展开与小屏上限夹紧
+    private func measureNaturalContentSize(for model: SettingsModel) -> NSSize {
+        let measureView = NSHostingView(rootView: SettingsView(model: model, forRender: true))
+        measureView.frame = NSRect(origin: .zero, size: NSSize(width: Self.idealContentWidth, height: 100))
+        measureView.layoutSubtreeIfNeeded()
+        let size = measureView.fittingSize
+        return NSSize(
+            width: max(Self.minContentSize.width, size.width),
+            height: max(Self.minContentSize.height, size.height)
+        )
+    }
+
+    private func availableFrame(for window: NSWindow) -> NSRect {
+        let screen = window.screen ?? NSScreen.main ?? NSScreen.screens.first
+        let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
+        let inset = min(Self.screenMargin, visible.width * 0.05, visible.height * 0.05)
+        return visible.insetBy(dx: inset, dy: inset)
+    }
+
+    private func fitWindow(animated: Bool, centerIfNew: Bool) {
+        guard let window, let model else { return }
+        let available = availableFrame(for: window)
+        let chromeHeight = window.frame.height - window.contentLayoutRect.height
+        let maxContentWidth = max(Self.minContentSize.width, available.width)
+        let maxContentHeight = max(Self.minContentSize.height, available.height - chromeHeight)
+
+        let natural = measureNaturalContentSize(for: model)
+        let currentWidth = window.contentLayoutRect.width
+        let targetWidth = centerIfNew
+            ? min(natural.width, maxContentWidth)
+            : min(max(currentWidth, Self.minContentSize.width), maxContentWidth)
+        let targetHeight = min(natural.height, maxContentHeight)
+        let newContentSize = NSSize(width: targetWidth, height: targetHeight)
+        var targetFrame = window.frameRect(forContentRect: NSRect(origin: .zero, size: newContentSize))
+
+        if centerIfNew {
+            targetFrame.origin = NSPoint(
+                x: available.midX - targetFrame.width / 2,
+                y: available.midY - targetFrame.height / 2
+            )
+        } else {
+            // 保持顶部边缘尽量不动，同时确保整个窗口落在屏幕可见区域内
+            targetFrame.origin = NSPoint(
+                x: window.frame.origin.x,
+                y: window.frame.maxY - targetFrame.height
+            )
+        }
+        targetFrame = clamp(frame: targetFrame, inside: available)
+        window.setFrame(targetFrame, display: true, animate: animated)
+    }
+
+    private func clampWindowToVisibleScreen() {
+        guard let window else { return }
+        let available = availableFrame(for: window)
+        var frame = window.frame
+        frame.size.width = min(frame.width, available.width)
+        frame.size.height = min(frame.height, available.height)
+        frame = clamp(frame: frame, inside: available)
+        window.setFrame(frame, display: true, animate: false)
+    }
+
+    private func clamp(frame: NSRect, inside bounds: NSRect) -> NSRect {
+        var result = frame
+        if result.width <= bounds.width {
+            result.origin.x = min(max(result.origin.x, bounds.minX), bounds.maxX - result.width)
+        } else {
+            result.origin.x = bounds.minX
+        }
+        if result.height <= bounds.height {
+            result.origin.y = min(max(result.origin.y, bounds.minY), bounds.maxY - result.height)
+        } else {
+            result.origin.y = bounds.maxY - result.height
+        }
+        return result
     }
 
     /// 调试：渲染各状态为 PNG（--render-settings <目录>）
